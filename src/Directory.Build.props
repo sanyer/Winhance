@@ -43,6 +43,13 @@
     <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
 
+  <!-- CsWinRT reads Windows metadata to resolve the types the projected WinMDs reference. Left unset it uses the
+       installed Windows SDK matching the TFM (10.0.19041), so building needed that exact SDK. "local" reads
+       %WinDir%\System32\WinMetadata instead, present on every Windows 10/11 and Server machine; the projections are the same. -->
+  <PropertyGroup>
+    <CsWinRTWindowsMetadata>local</CsWinRTWindowsMetadata>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Roslynator.Analyzers" Version="4.16.1">
       <PrivateAssets>all</PrivateAssets>
