@@ -235,10 +235,14 @@ function Set-FileSignature {
 # instead of in-tree. Match whichever location the build actually used.
 if ($repoIsRemote) {
     $publishOutputPath = "$localBuildRoot\Winhance.UI\bin\x64\Release\$tfm\win-x64\publish"
+    $launcherPublishPath = "$localBuildRoot\Winhance.Launcher\bin\x64\Release\net10.0-windows\win-x64\publish"
 }
 else {
     $publishOutputPath = "$solutionDir\src\Winhance.UI\bin\x64\Release\$tfm\win-x64\publish"
+    $launcherPublishPath = "$solutionDir\src\Winhance.Launcher\bin\x64\Release\net10.0-windows\win-x64\publish"
 }
+# The launcher Winhance.exe goes in the install folder; the app's publish goes in its app\ subfolder.
+$launcherProjectPath = "$solutionDir\src\Winhance.Launcher\Winhance.Launcher.csproj"
 $innoSetupScript = "$scriptRoot\Winhance.Installer.iss"
 $tempInnoScript = "$env:TEMP\Winhance.Installer.temp.iss"
 
@@ -336,20 +340,22 @@ else {
 # every write, so the old round-trip grew the csproj by a blank line on each
 # packaging run. WriteAllText writes the string verbatim. (Same approach as
 # dev-build-and-run.ps1.)
-Write-Host "Updating version in project file..." -ForegroundColor Green
-$csprojPath = "$solutionDir\src\Winhance.UI\Winhance.UI.csproj"
+Write-Host "Updating version in project files..." -ForegroundColor Green
 $utf8NoBom = New-Object System.Text.UTF8Encoding $false
-$csprojContent = [System.IO.File]::ReadAllText($csprojPath, [System.Text.Encoding]::UTF8)
+# The launcher carries the same version, so the installed Winhance.exe shows it in its file properties.
+foreach ($csprojPath in @("$solutionDir\src\Winhance.UI\Winhance.UI.csproj", $launcherProjectPath)) {
+    $csprojContent = [System.IO.File]::ReadAllText($csprojPath, [System.Text.Encoding]::UTF8)
 
-# Update version properties in csproj
-# AssemblyVersion and FileVersion must be numeric only (no -beta suffix)
-$csprojContent = $csprojContent -replace '<Version>.*?</Version>', "<Version>$nugetVersion</Version>"
-$csprojContent = $csprojContent -replace '<FileVersion>.*?</FileVersion>', "<FileVersion>$Version</FileVersion>"
-$csprojContent = $csprojContent -replace '<AssemblyVersion>.*?</AssemblyVersion>', "<AssemblyVersion>$Version</AssemblyVersion>"
-$csprojContent = $csprojContent -replace '<InformationalVersion>.*?</InformationalVersion>', "<InformationalVersion>v$displayVersion</InformationalVersion>"
+    # Update version properties in csproj
+    # AssemblyVersion and FileVersion must be numeric only (no -beta suffix)
+    $csprojContent = $csprojContent -replace '<Version>.*?</Version>', "<Version>$nugetVersion</Version>"
+    $csprojContent = $csprojContent -replace '<FileVersion>.*?</FileVersion>', "<FileVersion>$Version</FileVersion>"
+    $csprojContent = $csprojContent -replace '<AssemblyVersion>.*?</AssemblyVersion>', "<AssemblyVersion>$Version</AssemblyVersion>"
+    $csprojContent = $csprojContent -replace '<InformationalVersion>.*?</InformationalVersion>', "<InformationalVersion>v$displayVersion</InformationalVersion>"
 
-# Write updated csproj content (verbatim - no appended newline, no BOM)
-[System.IO.File]::WriteAllText($csprojPath, $csprojContent, $utf8NoBom)
+    # Write updated csproj content (verbatim - no appended newline, no BOM)
+    [System.IO.File]::WriteAllText($csprojPath, $csprojContent, $utf8NoBom)
+}
 
 # Find MSBuild.exe (required for WinUI3/WindowsAppSDK projects)
 Write-Host "Locating MSBuild..." -ForegroundColor Green
@@ -410,6 +416,15 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
+# Step 2b: Publish the launcher (NativeAOT: one exe, which needs the MSVC tools found above)
+if (Test-Path $launcherPublishPath) { Remove-Item -Path $launcherPublishPath -Recurse -Force }
+Write-Host "Building launcher..." -ForegroundColor Green
+& $msbuildPath "$launcherProjectPath" /t:Publish /p:Configuration=Release /p:Platform=x64 -restore
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$launcherPublishPath\Winhance.exe")) {
+    Write-Host "Failed to build the launcher" -ForegroundColor Red
+    exit 1
+}
+
 # Publish copies only what MSBuild marks for publish; a file missing there (the .pri, a page's .xbf, an image) installs
 # an app that dies on its first window. The build folder beside it is the full set, so every file in it must be in publish\.
 $buildOutputPath = Split-Path -Parent $publishOutputPath
@@ -447,9 +462,11 @@ if ($LASTEXITCODE -ne 0) {
 
 # Step 4: Sign the application executable using the cert resolved at script start
 $mainExecutable = "$publishOutputPath\Winhance.exe"
+$launcherExecutable = "$launcherPublishPath\Winhance.exe"
 if ($shouldSign -and $certificate) {
-    Write-Host "Signing application executable..." -ForegroundColor Cyan
-    $signResult = Set-FileSignature -FilePath $mainExecutable -Certificate $certificate
+    Write-Host "Signing application and launcher executables..." -ForegroundColor Cyan
+    $signResult = (Set-FileSignature -FilePath $mainExecutable -Certificate $certificate) -and
+                  (Set-FileSignature -FilePath $launcherExecutable -Certificate $certificate)
     if ($signResult) {
         Write-Host "Application executable signed successfully." -ForegroundColor Green
     }
@@ -487,6 +504,7 @@ $innoContent = $innoContent -replace 'LicenseFile=C:\\Winhance\\LICENSE.txt', "L
 $innoContent = $innoContent -replace 'OutputDir=C:\\Winhance\\installer-output', "OutputDir=$outputPath"
 $innoContent = $innoContent -replace 'SetupIconFile=C:\\Winhance\\src\\Winhance\.UI\\Assets\\AppIcons\\winhance-rocket\.ico', "SetupIconFile=$iconPath"
 $innoContent = $innoContent -replace 'Source: "C:\\Winhance\\src\\Winhance\.UI\\bin\\x64\\Release\\net10\.0-windows10\.0\.19041\.0\\win-x64\\', "Source: `"$publishPath\\"
+$innoContent = $innoContent -replace 'Source: "C:\\Winhance\\src\\Winhance\.Launcher\\bin\\x64\\Release\\net10\.0-windows\\win-x64\\publish\\Winhance\.exe"', "Source: `"$($launcherExecutable.Replace("\", "\\"))`""
 $innoContent = $innoContent -replace 'Source: "C:\\Winhance\\extras\\portable\.marker"', "Source: `"$scriptRoot\\portable.marker`""
 
 # Add uninstaller signing directives if code signing is enabled

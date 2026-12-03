@@ -194,6 +194,9 @@ Name: "regularinstall\desktopicon"; Description: "Create a shortcut on the Deskt
 Name: "regularinstall\startmenuicon"; Description: "Create a shortcut in the Start menu"; GroupDescription: "Additional shortcuts:"
 
 [Files]
+; The install folder holds the launcher Winhance.exe (src\Winhance.Launcher) and an app\ folder with everything else,
+; so the folder a user opens shows one exe and one folder. The launcher starts app\Winhance.exe.
+Source: "C:\Winhance\src\Winhance.Launcher\bin\x64\Release\net10.0-windows\win-x64\publish\Winhance.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; All application files and subdirectories (recursive) - includes self-contained .NET runtime
 ; Excludes:
 ;  - "nul": a zero-byte file with a Windows reserved device name created by MSBuild
@@ -203,7 +206,7 @@ Name: "regularinstall\startmenuicon"; Description: "Create a shortcut in the Sta
 ;    excluding them makes the installer ~13 MB smaller. The metapackage can't be
 ;    slimmed at the NuGet level (icon/control packages depend on it); see
 ;    microsoft/WindowsAppSDK#5969.
-Source: "C:\Winhance\src\Winhance.UI\bin\x64\Release\net10.0-windows10.0.19041.0\win-x64\*"; Excludes: "nul,onnxruntime.dll,DirectML.dll"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "C:\Winhance\src\Winhance.UI\bin\x64\Release\net10.0-windows10.0.19041.0\win-x64\*"; Excludes: "nul,onnxruntime.dll,DirectML.dll"; DestDir: "{app}\app"; Flags: ignoreversion recursesubdirs createallsubdirs
 ; Create a marker file for portable installations
 Source: "C:\Winhance\extras\portable.marker"; DestDir: "{app}"; Flags: ignoreversion; Tasks: portableinstall
 ; NOTE: Don't use "Flags: ignoreversion" on any shared system files
