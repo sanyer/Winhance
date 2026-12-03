@@ -1,0 +1,60 @@
+name: Build
+
+# Publishes Winhance (Release, x64) and its launcher, lays them out as the installer does (Winhance.exe and app\),
+# and uploads that folder as a downloadable artifact. It builds only: no installer, signing or tests.
+# Releases still go through extras/build-and-package.ps1.
+
+# Every branch push builds, so a fork's feature branch builds in that fork before it becomes a pull request.
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      # The same MSBuild the release script uses: the Windows App SDK XAML compiler and the launcher's NativeAOT
+      # link both need Visual Studio's MSVC tools.
+      - uses: microsoft/setup-msbuild@v2
+
+      - name: Publish app
+        shell: pwsh
+        run: msbuild src\Winhance.UI\Winhance.UI.csproj /t:Publish /p:Configuration=Release /p:Platform=x64 -restore -m -v:m
+
+      - name: Publish launcher
+        shell: pwsh
+        run: msbuild src\Winhance.Launcher\Winhance.Launcher.csproj /t:Publish /p:Configuration=Release /p:Platform=x64 -restore -m -v:m
+
+      # Same layout and exclusions as extras/Winhance.Installer.iss.
+      - name: Lay out the install folder
+        shell: pwsh
+        run: |
+          $out = "layout\Winhance"
+          New-Item -ItemType Directory -Force "$out\app" | Out-Null
+          Copy-Item "src\Winhance.Launcher\bin\x64\Release\net10.0-windows\win-x64\publish\Winhance.exe" $out
+          Copy-Item "src\Winhance.UI\bin\x64\Release\net10.0-windows10.0.19041.0\win-x64\publish\*" "$out\app" -Recurse -Exclude nul, onnxruntime.dll, DirectML.dll
+          $top = Get-ChildItem $out | ForEach-Object { if ($_.PSIsContainer) { "$($_.Name)\" } else { "$($_.Name) ($([math]::Round($_.Length / 1MB, 1)) MB)" } }
+          $appFiles = (Get-ChildItem "$out\app" -Recurse -File).Count
+          # A notice shows on the run's summary page, so the layout is visible without opening the log.
+          Write-Output "::notice title=install folder::$($top -join ', ') - app\ holds $appFiles files"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Winhance-${{ github.sha }}
+          path: layout/
+          if-no-files-found: error
+          retention-days: 14
