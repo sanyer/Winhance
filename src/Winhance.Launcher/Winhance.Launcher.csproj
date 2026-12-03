@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Winhance.exe at the top of the install folder. The app and the ~300 runtime files it carries live in app\, so the
+       folder a user opens shows one exe and one folder; this starts app\Winhance.exe. NativeAOT makes it one
+       self-contained exe with no .NET runtime beside it, so it needs nothing from app\ to run. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <RootNamespace>Winhance.Launcher</RootNamespace>
+    <AssemblyName>Winhance</AssemblyName>
+    <PublishAot>true</PublishAot>
+    <!-- NativeAOT needs a self-contained publish; MSBuild's Publish target does not imply it (NETSDK1102). -->
+    <SelfContained>true</SelfContained>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- [LibraryImport] generates unsafe marshalling code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\Winhance.UI\Assets\AppIcons\winhance-rocket.ico</ApplicationIcon>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Version information: kept equal to Winhance.UI's by extras/build-and-package.ps1 -->
+    <Version>26.11.27</Version>
+    <FileVersion>26.11.27</FileVersion>
+    <AssemblyVersion>26.11.27</AssemblyVersion>
+    <InformationalVersion>v26.11.27</InformationalVersion>
+    <Copyright>Copyright © Marco du Plessis</Copyright>
+  </PropertyGroup>
+</Project>
