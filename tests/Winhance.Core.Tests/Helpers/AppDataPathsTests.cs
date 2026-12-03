@@ -9,6 +9,26 @@ public class AppDataPathsTests
     private const string AppDir = @"D:\Tools\Winhance";
 
     [Fact]
+    public void InstallDirectoryFor_AppFolderUnderTheLauncher_IsTheLaunchersFolder()
+    {
+        AppDataPaths.InstallDirectoryFor(@"D:\Tools\Winhance\app\", path => path == @"D:\Tools\Winhance\Winhance.exe")
+            .Should().Be(AppDir);
+    }
+
+    [Fact]
+    public void InstallDirectoryFor_InstallFromBeforeTheLauncher_IsTheAppsOwnFolder()
+    {
+        AppDataPaths.InstallDirectoryFor(@"D:\Tools\Winhance\", path => path == @"D:\Tools\Winhance\Winhance.exe")
+            .Should().Be(AppDir);
+    }
+
+    [Fact]
+    public void InstallDirectoryFor_FolderNamedAppWithNoLauncherAbove_IsTheAppsOwnFolder()
+    {
+        AppDataPaths.InstallDirectoryFor(@"D:\Tools\app\", _ => false).Should().Be(@"D:\Tools\app");
+    }
+
+    [Fact]
     public void PortableRootFor_MarkerBesideExe_IsDataFolderBesideExe()
     {
         AppDataPaths.PortableRootFor(AppDir, path => path == @"D:\Tools\Winhance\portable.marker")

@@ -260,7 +260,7 @@ internal class VersionService : IVersionService
 
     public void LaunchInstallerAndRestart(bool relaunchInTray = false)
     {
-        string appExePath = _fileSystemService.CombinePath(AppContext.BaseDirectory, "Winhance.exe");
+        string appExePath = _fileSystemService.CombinePath(AppDataPaths.InstallDirectory, "Winhance.exe");
         var relaunchArgs = relaunchInTray ? " " + SignInTask.TrayFlag : string.Empty;
         _logService.Log(LogLevel.Info, "Launching installer, app will restart after install...");
         LaunchInstaller($" && start \"\" \"{appExePath}\"{relaunchArgs}");
@@ -280,7 +280,7 @@ internal class VersionService : IVersionService
         _lockedInstaller?.Dispose();
         _lockedInstaller = OpenVerifiedInstaller(_downloadedInstallerPath, _expectedInstallerSha256);
 
-        string appDir = AppContext.BaseDirectory;
+        string appDir = AppDataPaths.InstallDirectory;
         bool isPortable = _fileSystemService.FileExists(_fileSystemService.CombinePath(appDir, AppDataPaths.PortableMarkerFileName));
         string installerArgs = BuildInstallerArgs(appDir, isPortable);
 
